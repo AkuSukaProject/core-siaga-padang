@@ -19,6 +19,8 @@ Selamat datang di direktori dokumentasi `core-siaga-padang`. Proyek ini merupaka
    Ringkasan satu dokumen: latar masalah, sumber data, aturan BPBD dan kontrak yang diterapkan, langkah metode `build_db.py`, isi tabel, validasi, dan batasan.
 4. **[Arsitektur Sistem & Database](arsitektur.md)**
    Alur `build_db.py` dari data BPBD sampai SQLite, cara routing dihitung, dan cara aplikasi memakai tiap tabel.
+4a. **[Pemilihan Algoritma Pencarian Rute](pemilihan_algoritma_rute.md)**
+   Perbandingan Dijkstra dengan BFS, Best-First, A*, Bellman-Ford, Floyd-Warshall, dan lainnya, serta alasan memakai *reverse single-source* Dijkstra.
 5. **[Pembangun Database V4](build_db_v4.md)**
    Inventaris data `Data BPBD/` (dipakai dan tidak), parameter, hasil build terbaru, dan hal yang perlu dikonfirmasi ke BPBD.
 6. **[Spesifikasi ERD](erd_siaga_padang.md)**, **[gambar ERD](erd/erd_siaga_padang_lengkap.png)**, **[ERD gaya dbdiagram](erd/erd_siaga_padang_dbdiagram.png)**, **[ERD interaktif + kamus data](erd/erd_siaga_padang.html)**, dan **[DBML](siaga_padang_erd.dbml)**

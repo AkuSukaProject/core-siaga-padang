@@ -1,0 +1,15 @@
+,"1,0","0,9","0,8 (dipakai)","0,7","0,6","0,5"
+TES r1: % panjang di jalur resmi,27.932,28.675,28.941,29.507,30.484,30.908
+TES r1: % jiwa yang rutenya memakai jalur resmi,75.2,75.273,75.294,75.423,75.666,75.677
+"TES r1: % jiwa rutenya berubah dari f=1,0",0.0,10.746,14.436,20.315,22.472,24.546
+TES r1: tambahan waktu rata-rata (detik),0.0,2.773,3.299,4.152,5.516,8.71
+TES r1: tambahan waktu p95 (detik),0.0,6.616,12.943,17.78,27.68,43.313
+TES r1: tambahan waktu maks (detik),0.0,441.9,936.137,936.137,957.517,2186.388
+TES r1: % jiwa tambahan > 1 menit,0.0,0.407,0.552,1.197,1.618,3.085
+TES r1: % jiwa tiba <= 15 menit,22.148,22.145,22.134,22.019,21.981,21.756
+TES r1: % jiwa rute mendekat pantai > 50 m,12.744,12.954,12.95,12.929,13.04,13.15
+TEA utama: % panjang di jalur resmi,28.604,30.405,32.178,32.524,33.442,35.166
+TEA utama: tambahan waktu rata-rata (detik),0.0,2.055,15.594,21.809,28.348,37.485
+TEA utama: % jiwa rute mendekat pantai > 50 m,12.178,12.191,12.278,12.278,12.354,12.36
+Semua tujuan: % jiwa terjangkau <= 15 menit,68.997,68.997,68.999,68.985,68.985,68.874
+Semua tujuan: % jiwa terjangkau <= 20 menit,78.639,78.631,78.631,78.588,78.588,78.576
