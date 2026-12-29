@@ -97,14 +97,14 @@ ARAH_JARAK_DEKAT_M = 100.0
 # Kantong aman: bagian zona aman yang dikelilingi zona merah dan luasnya < nilai ini tidak dijadikan
 # tujuan evakuasi (warga harus keluar dari zona merah, bukan berhenti di pulau kecil di tengahnya).
 LUAS_MIN_ZONA_AMAN_HA = 50.0
-# Jembatan (asumsi kerja K-B2): yang dihindari jembatan >= 20 m. Rute dicari dulu pada graf tanpa
+# Jembatan (asumsi kerja K-B2): yang dihindari jembatan > 10 m. Rute dicari dulu pada graf tanpa
 # jembatan itu; hanya bila tujuan tidak terjangkau tanpa jembatan, rute lewat jembatan dipakai sebagai
 # cadangan (dengan penalti agar jembatan sesedikit mungkin) dan ditandai di tb_node_info.
-JEMBATAN_MIN_M = 20.0
+JEMBATAN_MIN_M = 10.0
 PENALTI_JEMBATAN = 20.0
 # Bila data jembatan OSM (data_osm/jembatan_osm.json) belum ada, panjang badan jembatan diperkirakan
-# dari lebar sungai BPBD yang dipotong ruas (+ kepala jembatan); lebar >= nilai ini dianggap >= 20 m.
-JEMBATAN_LEBAR_SUNGAI_MIN_M = 10.0
+# dari lebar sungai BPBD yang dipotong ruas (+ kepala jembatan); lebar > nilai ini dianggap > 10 m.
+JEMBATAN_LEBAR_SUNGAI_MIN_M = 5.0
 # Lantai yang dianggap terendam landaan 8-10 m (bagian 6.1). Hanya dipakai untuk estimasi kapasitas
 # (lantai di atasnya yang dihitung). Kelayakan TES mengikuti penilaian BPBD ("tidak potensial"), bukan
 # angka lantai: di data BPBD 2019 bangunan 2 lantai hampir selalu "tidak potensial", kecuali Masjid Raya
@@ -389,7 +389,7 @@ kel_node = join["KEL"].fillna("").to_numpy()
 print(f"      Node: {N:,} | di zona merah: {(is_safe == 0).sum():,} | di luar batas kota: {(kel_node == '').sum():,}")
 
 # ==============================================================================
-# 3. RUAS JALAN: BOBOT BERARAH (PENALTI PANTAI, JEMBATAN >= 20 M, JALUR RESMI)
+# 3. RUAS JALAN: BOBOT BERARAH (PENALTI PANTAI, JEMBATAN > 10 M, JALUR RESMI)
 # ==============================================================================
 langkah("[3/9] Menyusun bobot ruas berarah (aturan pantai, jembatan, jalur resmi)...")
 pasangan = {}
@@ -427,8 +427,8 @@ def ke_meter_arr(garis):
 garis_ruas = ke_meter_arr(np.array([garis_derajat_ruas(p[2], a, b) for p, (a, b) in zip(nilai_pasangan, kunci_arr)],
                                    dtype=object))
 
-# Jembatan >= 20 m per baris tb_edges (kontrak H-4, tb_bridge_edges).
-#  - Dengan data OSM: ruas memuat segmen way bridge=* yang panjang badannya >= 20 m (cara skrip audit tim).
+# Jembatan > 10 m per baris tb_edges (kontrak H-4, tb_bridge_edges).
+#  - Dengan data OSM: ruas memuat segmen way bridge=* yang panjang badannya > 10 m (cara skrip audit tim).
 #  - Tanpa data OSM: badan jembatan diperkirakan dari lebar sungai BPBD yang dipotong ruas.
 baris_tag = np.flatnonzero(edge_jembatan_tag)
 garis_tag = [garis_derajat_ruas(edge_rows[j][3], idx_of[str(edge_rows[j][0])], idx_of[str(edge_rows[j][1])]) for j in baris_tag]
@@ -439,21 +439,21 @@ if os.path.exists(FILE_JEMBATAN_OSM):
     pasangan_jembatan = set()
     for w in json.load(open(FILE_JEMBATAN_OSM, encoding="utf-8"))["elements"]:
         xs, ys = ke_meter.transform([p["lon"] for p in w["geometry"]], [p["lat"] for p in w["geometry"]])
-        if LineString(list(zip(xs, ys))).length < JEMBATAN_MIN_M:
+        if LineString(list(zip(xs, ys))).length <= JEMBATAN_MIN_M:
             continue
         titik = [(rd6(p["lon"]), rd6(p["lat"])) for p in w["geometry"]]
         pasangan_jembatan.update(frozenset(t) for t in zip(titik, titik[1:]))
     for j, g in zip(baris_tag, garis_tag):
         koord = [(rd6(x), rd6(y)) for x, y in g.coords]
         jembatan_besar_baris[j] = any(frozenset(t) in pasangan_jembatan for t in zip(koord, koord[1:]))
-    SUMBER_JEMBATAN = "OpenStreetMap highway+bridge, badan jembatan >= 20 m (data_osm/jembatan_osm.json)"
+    SUMBER_JEMBATAN = f"OpenStreetMap highway+bridge, badan jembatan > {JEMBATAN_MIN_M:g} m (data_osm/jembatan_osm.json)"
 else:
     sungai = gpd.read_file(FILE_BASEMAP, layer="Sungai_AR").to_crs(CRS_METER).union_all()
     shapely.prepare(sungai)
     lebar = shapely.length(shapely.intersection(ke_meter_arr(np.array(garis_tag, dtype=object)), sungai))
-    jembatan_besar_baris[baris_tag] = lebar >= JEMBATAN_LEBAR_SUNGAI_MIN_M
+    jembatan_besar_baris[baris_tag] = lebar > JEMBATAN_LEBAR_SUNGAI_MIN_M
     SUMBER_JEMBATAN = (f"Perkiraan: ruas OSM bertag bridge yang memotong sungai BPBD (Sungai_AR) selebar "
-                       f">= {JEMBATAN_LEBAR_SUNGAI_MIN_M:.0f} m; diganti otomatis bila data_osm/jembatan_osm.json tersedia")
+                       f"> {JEMBATAN_LEBAR_SUNGAI_MIN_M:.0f} m; diganti otomatis bila data_osm/jembatan_osm.json tersedia")
 jembatan_besar = np.array([jembatan_besar_baris[p[1]] for p in nilai_pasangan])
 
 # Jalur evakuasi resmi: >= 80% titik sampel ruas (5 titik) berada dekat jalur BPBD.
@@ -463,7 +463,7 @@ dekat = pohon_jalur.query(sampel_titik, predicate="dwithin", distance=JALUR_RESM
 titik_dekat = np.zeros(len(sampel_titik), dtype=bool)
 titik_dekat[np.unique(dekat[0])] = True
 jalur_resmi = titik_dekat.reshape(len(fraksi), -1).mean(axis=0) >= 0.8
-print(f"      Ruas tb_edges: {len(edge_rows):,} | bertag jembatan: {len(baris_tag):,} | jembatan >= {JEMBATAN_MIN_M:.0f} m: "
+print(f"      Ruas tb_edges: {len(edge_rows):,} | bertag jembatan: {len(baris_tag):,} | jembatan > {JEMBATAN_MIN_M:.0f} m: "
       f"{jembatan_besar_baris.sum():,} | pasangan simpul unik: {len(kunci_arr):,} | di jalur evakuasi resmi: {jalur_resmi.sum():,}")
 print(f"      Sumber jembatan: {SUMBER_JEMBATAN}")
 
@@ -481,7 +481,7 @@ biaya = (waktu_riil
 
 # Matriks transpose: Dijkstra dari tujuan pada graf terbalik = biaya dari setiap node MENUJU tujuan.
 # Predecessor pada graf terbalik = node berikutnya (next hop) pada rute asli.
-# W_tanpa: tanpa jembatan >= 20 m (dipakai lebih dulu). W_dengan: jembatan boleh, berpenalti (cadangan).
+# W_tanpa: tanpa jembatan > 10 m (dipakai lebih dulu). W_dengan: jembatan boleh, berpenalti (cadangan).
 tanpa = ~lewat_jembatan
 W_tanpa = csr_matrix((biaya[tanpa], (dst[tanpa], src[tanpa])), shape=(N, N))
 W_dengan = csr_matrix((biaya * np.where(lewat_jembatan, PENALTI_JEMBATAN, 1.0), (dst, src)), shape=(N, N))
@@ -491,7 +491,7 @@ BIAYA_CADANGAN_JEMBATAN = 1e6
 
 def pohon_rute(sumber_idx, min_only=False):
     """(biaya, next_hop[, asal]) per tujuan; next_hop[n] = node berikutnya dari n menuju tujuan.
-    Rute tanpa jembatan >= 20 m dipakai bila ada; selain itu rute lewat jembatan (cadangan) dengan biaya
+    Rute tanpa jembatan > 10 m dipakai bila ada; selain itu rute lewat jembatan (cadangan) dengan biaya
     tambahan. Rantai gabungan tidak bisa berputar: begitu masuk simpul yang punya rute tanpa jembatan,
     seluruh sisa rantainya juga tanpa jembatan."""
     kw = dict(directed=True, indices=sumber_idx, return_predecessors=True, min_only=min_only)
@@ -506,7 +506,7 @@ def pohon_rute(sumber_idx, min_only=False):
 
 
 def akumulasi_riil_baris(next_hop):
-    """Waktu tempuh riil (menit, tanpa penalti) & flag lewat jembatan >= 20 m sepanjang pohon rute (pointer jumping)."""
+    """Waktu tempuh riil (menit, tanpa penalti) & flag lewat jembatan > 10 m sepanjang pohon rute (pointer jumping)."""
     valid = next_hop >= 0
     w = np.zeros(len(next_hop))
     b = np.zeros(len(next_hop), dtype=bool)
@@ -824,7 +824,7 @@ def hitung_kandidat(sub):
 def urutan_kandidat(biaya_k, eta_k, d_k):
     """Urutan kandidat per node (indeks baris K x N, kolom per node) menurut aturan "terjauh dari pantai":
     di antara tujuan yang terjangkau <= BATAS_WAKTU_MENIT (riil) dipilih yang paling jauh dari pantai;
-    tujuan yang tidak sempat menyusul, urut biaya (tercepat). Rute tanpa jembatan >= 20 m tetap selalu
+    tujuan yang tidak sempat menyusul, urut biaya (tercepat). Rute tanpa jembatan > 10 m tetap selalu
     didahulukan dari rute cadangan lewat jembatan. Kandidat tak lolos syarat arah (biaya INF) di akhir."""
     sempat = eta_k <= BATAS_WAKTU_MENIT
     tingkat = np.where(np.isfinite(biaya_k), 2 * (biaya_k >= BIAYA_CADANGAN_JEMBATAN) + ~sempat, 9)
@@ -950,7 +950,7 @@ for n in np.flatnonzero(tandai_rantai(pred_aman, simpan_aman) & (pred_aman >= 0)
 #     titik zona aman (bukan kantong) yang PALING JAUH dari pantai di antara yang sempat <= 15 menit riil (K-B6)
 #     lewat rute yang dipakai (biaya terkecil) dan lolos syarat arah K-B1, jadi warga terus masuk sedalam
 #     mungkin ke zona hijau. Bila tidak ada yang sempat, dipakai titik yang tercepat dicapai dan lolos syarat
-#     arah (selalu titik batas zona). Rute tanpa jembatan >= 20 m tetap didahulukan. Rantainya disimpan
+#     arah (selalu titik batas zona). Rute tanpa jembatan > 10 m tetap didahulukan. Rantainya disimpan
 #     per titik tujuan (kolom kelompok = nomor tujuan), sama seperti tb_tea_next per TEA.
 merah_idx = np.flatnonzero(is_safe == 0)
 aman_idx = np.flatnonzero(tujuan_aman)
@@ -1115,7 +1115,7 @@ print(f"      Penduduk terpapar KRB: {sum(jiwa_kel.values()):,.0f} jiwa di {len(
 #   - TES tanpa kapasitas tercatat tidak diberi porsi, kecuali sebagai cadangan bagi simpang yang tidak punya TES
 #     berkapasitas, TEA, atau zona hijau yang sempat (porsi 1 ke yang tercepat, kapasitas_tercatat = 0).
 #   - Tidak ada TES yang sempat: porsi 1 ke TES tercepat.
-#   - Rute lewat jembatan >= 20 m hanya dipakai bila tidak ada kandidat tanpa jembatan di kelompok yang sama.
+#   - Rute lewat jembatan > 10 m hanya dipakai bila tidak ada kandidat tanpa jembatan di kelompok yang sama.
 # Baris berporsi 0 = kandidat cadangan bila tujuan terhalang (urutan: porsi, lalu waktu).
 from scipy.optimize import linprog
 from scipy.sparse import coo_matrix
@@ -1130,7 +1130,7 @@ eta_keluar = np.fmin(eta_keluar, np.where(np.isnan(eta_aman2), INF, eta_aman2))
 
 
 def pilih_tanpa_jembatan(idx_k, n):
-    """Kandidat tanpa jembatan >= 20 m bila ada; selain itu kandidat lewat jembatan (cadangan)."""
+    """Kandidat tanpa jembatan > 10 m bila ada; selain itu kandidat lewat jembatan (cadangan)."""
     tanpa = idx_k[biaya_tes[idx_k, n] < BIAYA_CADANGAN_JEMBATAN]
     return tanpa if len(tanpa) else idx_k
 
@@ -1412,7 +1412,7 @@ UNION ALL
 SELECT tea_id AS facility_id, kode_tea AS kode, nama_tea AS nama, 'TEA' AS jenis, 'Horizontal' AS tipe_evakuasi,
        sektor AS zona_sektor, kapasitas, lat, lon, sumber FROM tb_tea""")
 
-# Ruas tb_edges yang memuat jembatan >= 20 m (kontrak H-4); aplikasi memberi keterangan "lewat jembatan".
+# Ruas tb_edges yang memuat jembatan > 10 m (kontrak H-4); aplikasi memberi keterangan "lewat jembatan".
 cur.execute("CREATE TABLE tb_bridge_edges (edge_id INTEGER PRIMARY KEY)")
 cur.executemany("INSERT INTO tb_bridge_edges VALUES (?)", [(int(j) + 1,) for j in np.flatnonzero(jembatan_besar_baris)])
 
@@ -1528,14 +1528,14 @@ metadata = {
                      "ada yang sempat, yang tercepat. "
                      "tb_safe_routes_v2 = titik zona hijau terjauh dari pantai yang sempat <= 15 menit, atau batas zona hijau "
                      "termurah. Urutan rank_1..3 TES dan nearest/alt TEA = terjauh dari pantai di antara yang <= 20 menit "
-                     "(eta tabel <= 14,9), lalu tercepat. Semua tujuan lolos syarat arah; rute tanpa jembatan >= 20 m didahulukan.",
+                     f"(eta tabel <= 14,9), lalu tercepat. Semua tujuan lolos syarat arah; rute tanpa jembatan > {JEMBATAN_MIN_M:g} m didahulukan.",
     "skenario_porsi": f"Porsi TES hanya ke {int(berkap.sum())} TES berkapasitas tercatat (data BPBD); "
                       f"{int((~berkap).sum())} TES tanpa kapasitas hanya cadangan (kapasitas_tercatat = 0) bagi simpang tanpa "
                       "TES berkapasitas, TEA, atau zona hijau yang sempat <= 15 menit. Kapasitas tidak diestimasi.",
     "metode_porsi": "Program linear serentak untuk semua simpang zona merah yang pada t = 0 tidak punya TEA/zona hijau "
                     "sempat <= 15 menit: minimum total jiwa x menit tempuh riil (0,894 m/s, dari simpang, termasuk jalan "
                     "lurus ke titik TES), beban tiap TES <= kapasitas, kandidat = TES berkapasitas yang lolos arah dan sempat "
-                    "(tanpa jembatan >= 20 m bila ada). Kelebihan -> TES sempat tercepat (dicatat). Deterministik, tanpa "
+                    f"(tanpa jembatan > {JEMBATAN_MIN_M:g} m bila ada). Kelebihan -> TES sempat tercepat (dicatat). Deterministik, tanpa "
                     "bilangan acak; seri dipecah 1e-6 menit per nomor TES. Simpang yang keluar zona diberi porsi cadangan "
                     "(cadangan = 1) sebanding sisa kapasitas. Penduduk: tb_node_info.demand_jiwa (simpang tanpa penduduk "
                     "dihitung 0,001 jiwa). Solver: scipy.optimize.linprog (HiGHS).",
@@ -1655,7 +1655,7 @@ print(f"  Beban model: {jiwa_beban:,.0f} jiwa ke {int((beban_tes >= 0.5).sum())}
 print(f"  Jiwa dengan tujuan sempat <= {BATAS_SEMPAT_MENIT:.0f} menit: {demand[tujuan_sempat & merah].sum():,.0f} dari {jiwa_merah:,.0f} "
       f"({demand[tujuan_sempat & merah].sum() / jiwa_merah * 100:.1f}%; penyebut = jiwa di simpang zona merah) | "
       f"tb_route_shares {len(share_rows):,} baris, tb_tes_next {len(tes_next_rows):,} baris")
-print(f"Rute cadangan lewat jembatan >= {JEMBATAN_MIN_M:.0f} m: TES rank-1 {rank1_jembatan[merah].sum():,} node "
+print(f"Rute cadangan lewat jembatan > {JEMBATAN_MIN_M:.0f} m: TES rank-1 {rank1_jembatan[merah].sum():,} node "
       f"({demand[rank1_jembatan & merah].sum():,.0f} jiwa) | zona aman v2 {jemb_aman2[merah].sum():,} node")
 v2_ada = merah & ~np.isnan(mendekat_aman2)
 print(f"Rute zona aman v2: {v2_ada.sum():,} dari {merah.sum():,} node merah | tanpa rute: {tanpa_rute_aman.sum():,} "

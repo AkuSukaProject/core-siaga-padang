@@ -67,8 +67,8 @@ TABEL = {
         ringkas=["length", "geometry"],
         ket={"edge_id": "nomor ruas (diberi ulang tiap build)", "u": "simpul ujung", "v": "simpul ujung",
              "length": "meter", "geometry": "WKT LineString (lon lat)"}),
-    "tb_bridge_edges": dict(grup="graf", peran="Ruas berjembatan >= 20 m",
-        uraian="Ruas yang memuat badan jembatan >= 20 m (OSM). Rute lewat jembatan hanya dipakai bila tidak ada pilihan lain.",
+    "tb_bridge_edges": dict(grup="graf", peran="Ruas berjembatan > {jemb_min} m",
+        uraian="Ruas yang memuat badan jembatan > {jemb_min} m (OSM). Rute lewat jembatan hanya dipakai bila tidak ada pilihan lain.",
         ket={"edge_id": "ruas berjembatan"}),
     "tb_jalur_resmi": dict(grup="graf", peran="Ruas di jalur evakuasi resmi BPBD",
         uraian="Ruas graf yang berimpit dengan jalur evakuasi resmi BPBD (Jalur_evakuasi_Padang.shp); biayanya dikali {faktor_jalur}.",
@@ -253,6 +253,7 @@ stat = dict(
     hijau=ribu(q("select count(*) from tb_nodes where is_safe = 1")[0][0]),
     ruas_ganda=ribu(q("select count(*) from (select 1 from tb_edges group by min(u, v), max(u, v) having count(*) > 1)")[0][0]),
     faktor_jalur=meta.get("jalur_resmi_faktor", "?").replace(".", ","),
+    jemb_min=f"{float(meta.get('jembatan_min_m', 10)):g}",
     tes_bpbd=q("select count(*) from tb_tes where sumber = 'BPBD'")[0][0],
     tes_warga=q("select count(*) from tb_tes where sumber = 'WARGA'")[0][0],
     fas_total=BARIS["tb_fasilitas_info"], fas_tidak=q("select count(*) from tb_fasilitas_info where dipakai = 0")[0][0],
@@ -264,6 +265,7 @@ stat = dict(
 )
 for t, d in TABEL.items():
     d["uraian"] = d["uraian"].format(**stat)
+    d["peran"] = d["peran"].format(**stat)
 
 
 def nilai(t, kol, where=None):

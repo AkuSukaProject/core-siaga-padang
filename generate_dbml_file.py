@@ -31,7 +31,7 @@ CATATAN_TABEL = {
     "tb_nodes": "Simpul persimpangan jalan (OSM). is_safe dari poligon zona merah (landaan KRB 2023-2027 + zona rawan peta evakuasi BPBD); jarak_pantai_m dari garis pantai OSM.",
     "tb_edges": "Ruas jalan untuk menggambar rute di peta.",
     "tb_tes": "TES yang dipakai routing; sumber BPBD (daftar resmi 2019) atau WARGA (Kelurahan Tangguh/latihan 2025). Nama unik.",
-    "tb_routes": "Hingga 3 TES per node ZONA MERAH yang lolos syarat arah (menjauh > 15 derajat; <= 100 m tidak dinilai); jembatan >= 20 m hanya cadangan. Yang sempat <= 20 menit urut jarak pantai (terjauh = rank 1), lalu tercepat. rank 2/3 boleh kosong. ETA pada 1,2 m/s.",
+    "tb_routes": "Hingga 3 TES per node ZONA MERAH yang lolos syarat arah (menjauh > 15 derajat; <= 100 m tidak dinilai); jembatan > {jembatan_min} m hanya cadangan. Yang sempat <= 20 menit urut jarak pantai (terjauh = rank 1), lalu tercepat. rank 2/3 boleh kosong. ETA pada 1,2 m/s.",
     "tb_tea": "TEA yang dipakai routing (di luar area landaan).",
     "tb_tea_routes": "TEA utama & alternatif per node (urutan sama dengan TES: terjauh dari pantai yang sempat <= 20 menit).",
     "tb_tea_next": "Tabel next-hop menuju tiap TEA (rangkai rute di memori).",
@@ -46,7 +46,7 @@ CATATAN_TABEL = {
     "tb_fasilitas_info": "Semua TES/TEA sumber BPBD termasuk yang tidak dipakai, beserta alasan & sumber kapasitas.",
     "tb_node_info": "Atribut tambahan node: kelurahan, jarak ke pantai, indeks bahaya, demand, ketergantungan jembatan.",
     "tb_kelurahan_info": "Profil tsunami per kelurahan dari tabel KRB 2023-2027.",
-    "tb_bridge_edges": "edge_id tb_edges yang memuat jembatan >= 20 m (kontrak H-4).",
+    "tb_bridge_edges": "edge_id tb_edges yang memuat jembatan > {jembatan_min} m (kontrak H-4).",
     "tb_jalur_resmi": "Ruas graf yang mengikuti jalur evakuasi resmi BPBD.",
     "tb_metadata": "Versi, sumber data, dan parameter build.",
     "v_fasilitas_evakuasi": "VIEW (bukan tabel): tb_tes UNION ALL tb_tea, untuk daftar dan peta fasilitas.",
@@ -138,7 +138,9 @@ def main():
     conn = sqlite3.connect(DB_PATH)
     tabel_db = {r[0] for r in conn.execute(
         "SELECT name FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%'")}
-    versi = dict(conn.execute("SELECT kunci, nilai FROM tb_metadata")).get("versi", "?") if "tb_metadata" in tabel_db else "?"
+    meta_db = dict(conn.execute("SELECT kunci, nilai FROM tb_metadata")) if "tb_metadata" in tabel_db else {}
+    versi = meta_db.get("versi", "?")
+    jemb_m = f"{float(meta_db.get('jembatan_min_m', 10)):g}"
 
     out = [
         "// DBML Schema Definition for dbdiagram.io",
@@ -179,7 +181,7 @@ def main():
                 out.append(f"  {nama} {tipe or 'TEXT'}" + (f" [{', '.join(atribut)}]" if atribut else ""))
             if len(pk_cols) > 1:
                 out += ["", "  indexes {", f"    ({', '.join(pk_cols)}) [pk]", "  }"]
-            out += ["", f'  Note: "{esc(CATATAN_TABEL.get(t, ""))}"', "}", ""]
+            out += ["", f'  Note: "{esc(CATATAN_TABEL.get(t, "").format(jembatan_min=jemb_m))}"', "}", ""]
         anggota = [t for t in daftar if t in tabel_db]
         if anggota:
             out += [f"TableGroup {grup} {{"] + [f"  {t}" for t in anggota] + ["}", ""]

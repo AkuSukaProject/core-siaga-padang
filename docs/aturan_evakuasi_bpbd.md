@@ -105,7 +105,7 @@ Ukuran "arah" yang dipakai adalah **jarak ke garis pantai**, bukan arah mata ang
 - **Keluar zona dulu:** bila TEA atau zona hijau sempat, itu yang dipilih. Bila tidak, TES terjauh dari pantai yang sempat. Bila tidak ada yang sempat, tujuan tercepat yang lolos syarat arah.
 - **Zona aman: masuk sedalam mungkin.** Rute zona hijau (`tb_safe_routes_v2`) menuju titik zona hijau (bukan kantong < 50 ha) yang paling jauh dari pantai dan masih sempat ≤ 15 menit. Bila tidak ada, ke batas zona hijau yang tercepat dicapai.
 - **TES dan TEA:** urutan `rank_1..3` dan `nearest_tea_id`/`alt_tea_id` adalah yang terjauh dari pantai di antara yang ≤ 20 menit, lalu yang tercepat (aplikasi mengambil yang pertama sempat menurut urutan ini).
-- **Jembatan tetap cadangan:** pilihan tanpa jembatan ≥ 20 m selalu didahulukan.
+- **Jembatan tetap cadangan:** pilihan tanpa jembatan > 10 m selalu didahulukan.
 - **Di data:** kaidahnya tercatat di `tb_metadata.aturan_tujuan` dan `batas_sempat_menit`; simulasi kanonis memakai kaidah yang sama dengan aplikasi. Sejak 2026.10.18, TES untuk simpang yang tidak bisa keluar zona dipilih dari porsi berkapasitas `tb_route_shares` ([kontrak_porsi_tujuan.md](kontrak_porsi_tujuan.md)); porsi itu belum dibaca aplikasi.
 6. Waktu tempuh dihitung dari panjang jalan asli. Kolom ETA untuk aplikasi disimpan pada 1,2 m/s sesuai kontrak; aplikasi mengonversinya ke 0,89 m/s.
 
@@ -126,10 +126,10 @@ Urutan keputusan:
 3. **Jika jembatan dilaporkan putus** (fitur lapor jalan oleh pengguna), arahkan ke bangunan tertinggi terdekat di sisi tersebut.
 
 Implementasi (asumsi kerja K-B2):
-- **Yang dihindari adalah jembatan ≥ 20 m** (`tb_bridge_edges`). Jembatan kecil di atas saluran diperlakukan sebagai jalan biasa (lihat 5.2.2).
-- **Rute dicari dulu pada graf tanpa jembatan ≥ 20 m.** Hanya bila sebuah tujuan tidak terjangkau tanpa jembatan, rute lewat jembatan dipakai sebagai cadangan (berpenalti, agar jembatan sesedikit mungkin), dan selalu kalah dari tujuan mana pun yang tanpa jembatan. Aplikasi memberi keterangan "lewat jembatan".
+- **Yang dihindari adalah jembatan > 10 m** (`tb_bridge_edges`). Jembatan kecil di atas saluran (≤ 10 m) diperlakukan sebagai jalan biasa (lihat 5.2.2).
+- **Rute dicari dulu pada graf tanpa jembatan > 10 m.** Hanya bila sebuah tujuan tidak terjangkau tanpa jembatan, rute lewat jembatan dipakai sebagai cadangan (berpenalti, agar jembatan sesedikit mungkin), dan selalu kalah dari tujuan mana pun yang tanpa jembatan. Aplikasi memberi keterangan "lewat jembatan".
 - Edge jembatan tidak dihapus total: tanpa cadangan, node di seberang tidak punya rute sama sekali.
-- Panjang badan jembatan diambil dari data jembatan OSM (`data_osm/jembatan_osm.json`): 176 ruas pada DB 2026.10.18. Bila berkas itu tidak ada, diperkirakan dari lebar sungai BPBD yang dipotong ruas.
+- Panjang badan jembatan diambil dari data jembatan OSM (`data_osm/jembatan_osm.json`): pada batas lama ≥ 20 m tercatat 176 ruas di DB 2026.10.18. Bila berkas itu tidak ada, diperkirakan dari lebar sungai BPBD yang dipotong ruas.
 - Node yang hanya bisa mencapai TES lewat jembatan dicatat (`tb_node_info.rute_tes_lewat_jembatan`) sebagai **kantong terisolasi**, kandidat lokasi TES vertikal baru.
 
 #### 5.2.2 Menilai risiko jembatan
@@ -335,7 +335,7 @@ Status per 27 Oktober 2026 (DB versi 2026.10.18). Pembangun DB sekarang adalah [
 | Kecepatan acuan orang terlemah (FEMA, ±1 km / 20 menit) | `KECEPATAN_JALAN_MS = 0.894` (3,22 km/jam) untuk semua keputusan engine; kolom ETA untuk aplikasi disimpan pada 1,2 m/s sesuai kontrak dan dikonversi di aplikasi | ✅ Sesuai |
 | Tujuan harus menjauhi pantai, tidak sejajar | Syarat arah ±15° (K-B1) untuk TES, TEA, dan zona aman: 0% mendekat, 0% sejajar (metrik skrip audit tim). Tujuan ≤ 100 m tidak dinilai. Kantong aman < 50 ha bukan tujuan. Garis pantai OSM. | ✅ Sesuai (batas 15° dan 100 m menunggu konfirmasi BPBD) |
 | Jalur tidak memutar ke pantai | Penalti 10 m per meter mendekat + ×50 untuk ruas yang mendekat > 50 m. Sisa jalur yang sempat mendekat > 50 m: TES rank-1 13,8%, zona aman v2 14,2% node zona merah (> 200 m: 2,7% dan 3,9%), terutama di Koto Tangah, karena jalannya memang hanya ke arah itu. Tujuannya tetap lolos syarat arah. | ⚠️ Sesuai sejauh jaringan jalan memungkinkan |
-| Rute tidak melewati jembatan | Jembatan ≥ 20 m dihindari: rute dicari dulu tanpa jembatan, rute lewat jembatan hanya cadangan bila tujuan tidak terjangkau tanpa jembatan (K-B2). Ruas di `tb_bridge_edges`. | ✅ Sesuai kebijakan 5.2.1 (masih perlu konfirmasi BPBD) |
+| Rute tidak melewati jembatan | Jembatan > 10 m dihindari: rute dicari dulu tanpa jembatan, rute lewat jembatan hanya cadangan bila tujuan tidak terjangkau tanpa jembatan (K-B2). Ruas di `tb_bridge_edges`. | ✅ Sesuai kebijakan 5.2.1 (masih perlu konfirmasi BPBD) |
 | Zona merah = area landaan | Zona merah = landaan raster `Peta_Bahaya_Tsunami` KRB 2023–2027 (sel 30 m, kontur sub-piksel) **ditambah** zona rawan tsunami peta evakuasi BPBD (Blue Line, digitasi `data_bpbd_digitasi/`, ±20–40 m), **dipotong ke daratan menurut garis pantai OSM** (kontrak H-3), **tidak dipotong batas kelurahan** (pita pantai di luar poligon kelurahan BPBD tetap merah dan dibagi ke kelurahan terdekat). Lubang kering dan serpihan hijau < 1 ha yang dikelilingi zona merah ikut merah. `is_safe` simpul, TEA di landaan, dan sebaran penduduk memakai poligon yang sama, jadi peta dan rute selalu sepakat. 7.272 ha, 68 kelurahan | ✅ Sesuai (zona peta evakuasi hasil digitasi; menunggu berkas vektor BPBD) |
 | Peta evakuasi hanya merah/hijau | `tb_inundation_zones.tingkat_bahaya` diisi `Tinggi` untuk semua zona merah | ✅ Sesuai |
 | TEA tidak terkena bencana | TEA yang titiknya berada di area landaan dikeluarkan dari routing (21 titik, lihat laporan build) | ✅ Sesuai, daftar perlu dikonfirmasi BPBD |

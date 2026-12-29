@@ -5,7 +5,7 @@ Menggambar rute evakuasi yang akan ditampilkan aplikasi untuk satu posisi warga:
   - TES rekomendasi rank 1-3 (tb_routes)
   - TEA utama (tb_tea_routes + tb_tea_next) dan zona aman (tb_safe_routes_v2 + tb_safe_next_v2); tujuan utama =
     terjauh dari pantai yang sempat <= 20 menit
-  - zona merah, radius 1 km (jangkauan 20 menit orang terlemah, saran BPBD), dan ruas jembatan >= 20 m di rute
+  - zona merah, radius 1 km (jangkauan 20 menit orang terlemah, saran BPBD), dan ruas jembatan > 10 m di rute
 
 Mode pemilihan:
   python analisis/contoh_rute_evakuasi.py                 -> TES acak, lalu warga acak yang rute utamanya ke TES itu
@@ -61,6 +61,7 @@ class Db:
             "SELECT u, v FROM tb_edges WHERE edge_id IN (SELECT edge_id FROM tb_bridge_edges)")}
         meta = dict(self.c.execute("SELECT kunci, nilai FROM tb_metadata"))
         self.kecepatan = float(meta["kecepatan_jalan_ms"])
+        self.jembatan_min_m = float(meta.get("jembatan_min_m", 10.0))
         # Kolom ETA disimpan pada 1,2 m/s (kontrak DB aplikasi); dikonversi ke waktu riil orang terlemah.
         self.konversi_eta = float(meta.get("kecepatan_kolom_eta_ms", self.kecepatan)) / self.kecepatan
         self.fas = {r[0]: r for r in self.c.execute(
@@ -172,7 +173,7 @@ def buat_peta(db, node):
                         tooltip=f"Rank {r + 1}: {nama} — {eta:.1f} menit, {db.panjang(path):,.0f} m").add_to(lapis)
         for a, b in jembatan:
             folium.PolyLine([db.koord[a], db.koord[b]], color="#7c3aed", weight=10, opacity=0.6,
-                            tooltip="Jembatan >= 20 m (hanya dipakai bila tidak ada rute tanpa jembatan)").add_to(lapis)
+                            tooltip=f"Jembatan > {db.jembatan_min_m:g} m (hanya dipakai bila tidak ada rute tanpa jembatan)").add_to(lapis)
         folium.Marker((tes[7], tes[8]), icon=folium.Icon(color=["green", "orange", "blue"][r], icon="building", prefix="fa"),
                       popup=folium.Popup(f"<b>{nama}</b> (TES rank {r + 1})<br>Kelurahan {tes[3]}<br>"
                                          f"Kapasitas: {tes[4]:,.0f} jiwa ({tes[5]})<br>ETA: {eta:.1f} menit", max_width=260)
